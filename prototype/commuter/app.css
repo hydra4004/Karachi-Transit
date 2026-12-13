@@ -119,8 +119,45 @@ body.contrast #mapSvg .map-grid { stroke: var(--map-road); }
   align-items: center;
   justify-content: flex-start;
   padding-inline: 12px;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .plan-stop:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.plan-field { position: relative; }
+.plan-picker { display: flex; gap: 8px; align-items: center; }
+.plan-mapbtn { flex: 0 0 auto; }
+.plan-menu {
+  display: none;
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 6px);
+  z-index: 50;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  box-shadow: var(--shadow-lg);
+  padding: 10px;
+  max-height: 260px;
+  overflow: auto;
+}
+.plan-menu.open { display: block; }
+.plan-options { display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow: auto; }
+.plan-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+  color: var(--ink);
+}
+.plan-option:hover, .plan-option:focus-visible { background: var(--surface-2); }
+.plan-option.selected { background: var(--brand-soft); color: var(--brand-ink); }
+.plan-noresults { padding: 8px 10px; color: var(--ink-3); }
 .plan-route-fields {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -167,57 +204,6 @@ body.contrast #mapSvg .map-grid { stroke: var(--map-road); }
 .attach-meta {
   font-size: var(--text-sm);
   color: var(--ink-3);
-}
-
-/* text size control ------------------------------------------------------- */
-.textsize-field { padding: 2px 0 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
-.textsize-lbl { font-weight: 600; }
-.textsize-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.textsize-row .sizebtn {
-  flex: 0 0 auto;
-  width: 48px;
-  height: 44px;
-  border-radius: 10px;
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
-  color: var(--ink);
-  font-weight: 700;
-  font-size: var(--text-base);
-  cursor: pointer;
-}
-.textsize-row .sizebtn.big { font-size: var(--text-2xl); }
-.textsize-row .sizebtn:active { background: var(--surface-2); }
-.textsize-row .sizebtn:disabled {
-  opacity: .4;
-  cursor: not-allowed;
-}
-.textsize-row input[type="range"] {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 44px;
-  margin: 0;
-  accent-color: var(--brand);
-  background: transparent;
-  cursor: pointer;
-}
-.textsize-val {
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  font-size: var(--text-md);
-}
-.textsize-preview {
-  font-size: var(--text-md);
-  line-height: 1.45;
-  margin-top: 8px;
-  padding: 8px 10px;
-  border: 1px dashed var(--line);
-  border-radius: 10px;
-  background: var(--surface-2);
-  color: var(--ink-2);
 }
 
 /* chip rows -------------------------------------------------------------- */

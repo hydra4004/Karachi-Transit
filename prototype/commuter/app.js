@@ -45,6 +45,7 @@
     mapViewInitialized: false,
     mapViewFit: true,
     planPick: null,
+    planMenu: null,
     currentRoute: null,
     currentStop: null,
     currentVehicle: null,
@@ -946,6 +947,113 @@
   }
 
   /* ============================================================= PLAN ====== */
+  function planMenuId(which) { return which === 'from' ? 'planFromMenu' : 'planToMenu'; }
+  function planFieldId(which) { return which === 'from' ? 'planFrom' : 'planTo'; }
+  function planMapId(which) { return which === 'from' ? 'planFromMap' : 'planToMap'; }
+  function planListId(which) { return which === 'from' ? 'planFromList' : 'planToList'; }
+  function planSearchId(which) { return which === 'from' ? 'planFromSearch' : 'planToSearch'; }
+
+  function paintPlanField(which) {
+    var trigger = $id(planFieldId(which));
+    var stopId = which === 'from' ? state.planFrom : state.planTo;
+    trigger.textContent = stopId ? stopName(stopId) : t('plan.selectStop');
+    trigger.setAttribute('aria-expanded', String(state.planMenu === which));
+    var list = $id(planListId(which));
+    list.setAttribute('aria-label', t('plan.selectStop'));
+    var search = $id(planSearchId(which));
+    search.placeholder = t('plan.searchHint');
+    search.setAttribute('aria-label', t('plan.searchHint'));
+    search.setAttribute('aria-expanded', String(!!state.planMenu && state.planMenu === which));
+    var searchIcon = $id(which === 'from' ? 'planFromSearchIcon' : 'planToSearchIcon');
+    searchIcon.innerHTML = ICON('search', 18);
+    var map = $id(planMapId(which));
+    map.innerHTML = ICON('map', 18) + ' ' + esc(t('plan.mapShort'));
+    map.setAttribute('aria-label', t('plan.chooseMap'));
+  }
+
+  function renderPlanOptions(which, query) {
+    var list = $id(planListId(which));
+    var q = String(query || '').trim().toLowerCase();
+    var stops = KTA.data.STOPS.filter(function (s) {
+      if (!q) return true;
+      var hay = [s.name, s.ur, s.area, s.landmark, s.landmarkUr].join(' ').toLowerCase();
+      return hay.indexOf(q) !== -1;
+    });
+    if (!stops.length) {
+      list.innerHTML = '<div class="plan-noresults">' + esc(t('plan.noMatches')) + '</div>';
+      return;
+    }
+    list.innerHTML = stops.map(function (s) {
+      var selected = (which === 'from' ? state.planFrom : state.planTo) === s.id;
+      var landmark = stopLandmark(s.id);
+      return '<button type="button" role="option" tabindex="-1" class="plan-option' +
+        (selected ? ' selected' : '') + '" data-plan-choose="' + esc(s.id) + '"' +
+        ' aria-selected="' + (selected ? 'true' : 'false') + '">' +
+        '<span>' + esc(stopName(s.id)) + '</span>' +
+        '<span class="tiny muted">' + esc(s.area) + (landmark ? ' · ' + esc(landmark) : '') + '</span>' +
+        '</button>';
+    }).join('');
+  }
+
+  function openPlanMenu(which) {
+    if (state.planMenu === which) { closePlanMenu(); return; }
+    if (state.planMenu) closePlanMenu();
+    state.planMenu = which;
+    paintPlanField(which);
+    var menu = $id(planMenuId(which));
+    menu.classList.add('open');
+    renderPlanOptions(which, '');
+    var search = $id(planSearchId(which));
+    search.value = '';
+    search.focus();
+  }
+
+  function closePlanMenu() {
+    if (!state.planMenu) return;
+    var which = state.planMenu;
+    state.planMenu = null;
+    $id(planMenuId(which)).classList.remove('open');
+    paintPlanField(which);
+  }
+
+  function choosePlanStop(which, stopId) {
+    if (state.planMenu !== which || !stopId) return;
+    if (which === 'from') state.planFrom = stopId;
+    else state.planTo = stopId;
+    state.planResult = null;
+    closePlanMenu();
+    renderPlan();
+    var trigger = $id(planFieldId(which));
+    if (trigger) trigger.focus();
+  }
+
+  function bindPlanSearchInputs() {
+    ['from', 'to'].forEach(function (which) {
+      var input = $id(planSearchId(which));
+      input.addEventListener('input', function () {
+        renderPlanOptions(which, input.value);
+      });
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closePlanMenu();
+          return;
+        }
+        if (e.key === 'Enter') {
+          var first = $id(planListId(which)).querySelector('[data-plan-choose]');
+          if (first) {
+            e.preventDefault();
+            choosePlanStop(which, first.getAttribute('data-plan-choose'));
+          }
+        }
+        if (e.key === 'ArrowDown') {
+          var first = $id(planListId(which)).querySelector('[data-plan-choose]');
+          if (first) { e.preventDefault(); first.focus(); }
+        }
+      });
+    });
+  }
+
   function renderPlan() {
     var sug = KTA.data.PLANS.slice(0, 4);
     $id('planSuggestions').innerHTML = sug.map(function (p) {
@@ -953,9 +1061,11 @@
         esc(stopName(p.from)) + ' → ' + esc(stopName(p.to)) + '</button>';
     }).join('');
 
-    $id('planFrom').textContent = state.planFrom ? stopName(state.planFrom) : t('plan.chooseMap');
-    $id('planTo').textContent = state.planTo ? stopName(state.planTo) : t('plan.chooseMap');
-    $id('btnSwap').setAttribute('aria-label', t('plan.swap'));
+    paintPlanField('from');
+    paintPlanField('to');
+    if (state.planMenu) {
+      renderPlanOptions(state.planMenu, $id(planSearchId(state.planMenu)).value);
+    }
 
     renderPlanResult();
   }
@@ -1330,6 +1440,7 @@
 
     /* generic delegation for data- attributes */
     document.addEventListener('click', function (e) {
+      if (state.planMenu && !e.target.closest('.plan-field')) closePlanMenu();
       var el;
 
       el = e.target.closest('[data-route]');
@@ -1381,8 +1492,21 @@
         return;
       }
 
+      el = e.target.closest('[data-plan-open]');
+      if (el) {
+        openPlanMenu(el.getAttribute('data-plan-open'));
+        return;
+      }
+
+      el = e.target.closest('[data-plan-choose]');
+      if (el) {
+        choosePlanStop(state.planMenu, el.getAttribute('data-plan-choose'));
+        return;
+      }
+
       el = e.target.closest('[data-plan-pick]');
       if (el) {
+        if (state.planMenu) closePlanMenu();
         state.planPick = el.getAttribute('data-plan-pick');
         state.mapFocusRoute = null;
         state.view = { x: 0, y: 0, w: 1000, h: 640 };
@@ -1454,6 +1578,7 @@
     });
 
     /* specific buttons */
+    bindPlanSearchInputs();
     $id('btnLangQuick').addEventListener('click', function () { switchLang(LANG === 'en' ? 'ur' : 'en'); });
     $id('qaPlan').addEventListener('click', function () { go('plan'); });
     $id('qaSos').addEventListener('click', function () { go('safety'); });

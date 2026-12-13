@@ -260,10 +260,13 @@ function overlaps(a, b) {
   ok(userComplaint.vehicleId === 'v_b13_1' && userComplaint.routeNumber === 'B13',
     'complaints can be associated with a bus and retain its route number');
 
-  /* planner map selection */
+  /* planner selection: a searchable dropdown and a map picker for each point */
   click(planTab);
   await sleep(250);
-  ok(!q('#stopList') && !!q('#planFrom[data-plan-pick="from"]'), 'planner uses map selection instead of a stop dropdown');
+  ok(!q('#stopList') && !!q('#planFrom[data-plan-open="from"]') &&
+    !!q('#planFromMap[data-plan-pick="from"]') && !!q('#planTo[data-plan-open="to"]') &&
+    !!q('#planToMap[data-plan-pick="to"]'),
+    'planner offers both a searchable stop list and a map picker for each point');
   app.style.width = '360px';
   await sleep(50);
   ok(!overlaps(q('#btnSwap'), q('#planFrom')) && !overlaps(q('#btnSwap'), q('#planTo')) &&
@@ -294,7 +297,7 @@ function overlaps(a, b) {
     'planner swap control has a descriptive accessible label');
   q('.phone').style.removeProperty('width');
   app.style.width = '420px';
-  click(q('#planFrom'));
+  click(q('#planFromMap'));
   await sleep(250);
   ok(!!q('.screen[data-screen="map"].plan-picking') && qa('#mapSvg [data-stop]').length === 30,
     'planner map picker exposes stops from the shared dataset');
@@ -309,11 +312,21 @@ function overlaps(a, b) {
     'selecting the verified NIPA landmark returns it once to the planner');
   click(q('#planTo'));
   await sleep(250);
-  q('#mapSvg [data-stop="st_seabreeze"]').dispatchEvent(new app.contentWindow.KeyboardEvent('keydown', {
-    key: 'Enter', bubbles: true, cancelable: true
-  }));
+  ok(!!q('#planToMenu').classList.contains('open'),
+    'the destination field opens the searchable stop list');
+  var toSearch = q('#planToSearch');
+  toSearch.value = 'Sea Breeze';
+  toSearch.dispatchEvent(new app.contentWindow.Event('input', { bubbles: true }));
+  await sleep(150);
+  ok(qa('#planToList [data-plan-choose]').length >= 1 &&
+    q('#planToList').textContent.indexOf('Sea Breeze Centre') !== -1,
+    'typing in the destination search narrows the stop list');
+  click(qa('#planToList [data-plan-choose="st_seabreeze"]')[0]);
   await sleep(250);
-  ok(q('#planTo').textContent.indexOf('Sea Breeze Centre') !== -1, 'keyboard activation selects a destination stop');
+  ok(q('#planTo').textContent.indexOf('Sea Breeze Centre') !== -1,
+    'choosing a searched stop fills the destination');
+  ok(!q('#planToMenu').classList.contains('open'),
+    'choosing a searched stop closes the menu');
   var originName = q('#planFrom').textContent;
   var destinationName = q('#planTo').textContent;
   click(q('#btnSwap'));

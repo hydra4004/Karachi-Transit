@@ -25,6 +25,61 @@
     return Math.round(sec / 3600) + ' h ago';
   }
 
+  /* ------- accessibility, shared with the commuter app through the store ---
+   * The portal uses the same --text-scale variable and body classes as the
+   * phone app, so an operator and a commuter always get the same theme. */
+  var TEXT_SCALE_MIN = 0.8;
+  var TEXT_SCALE_MAX = 1.4;
+  var TEXT_SCALE_STEP = 0.1;
+
+  function currentSettings() {
+    return KTA.store.read().settings || {};
+  }
+
+  function textScaleOf(settings) {
+    var v = Number(settings && settings.textScale);
+    if (!isFinite(v) || v <= 0) v = 1;
+    return Math.min(TEXT_SCALE_MAX, Math.max(TEXT_SCALE_MIN, Math.round(v * 100) / 100));
+  }
+
+  function applyVisualSettings(settings) {
+    document.documentElement.style.setProperty('--text-scale', String(textScaleOf(settings)));
+    document.body.classList.toggle('contrast', !!settings.contrast);
+    document.body.classList.toggle('light-mode', !!settings.lightMode);
+  }
+
+  function paintTextSize(scale) {
+    var pct = Math.round(scale * 100);
+    var val = $id('textSizeVal');
+    if (val) val.textContent = pct + '%';
+    var range = $id('textSizeRange');
+    if (range) {
+      range.value = String(pct);
+      range.setAttribute('aria-valuetext', pct + '%');
+    }
+    var minus = document.querySelector('[data-textsize="-1"]');
+    if (minus) minus.disabled = scale <= TEXT_SCALE_MIN;
+    var plus = document.querySelector('[data-textsize="1"]');
+    if (plus) plus.disabled = scale >= TEXT_SCALE_MAX;
+  }
+
+  function setTextScale(scale, persist) {
+    scale = textScaleOf({ textScale: scale });
+    document.documentElement.style.setProperty('--text-scale', String(scale));
+    paintTextSize(scale);
+    if (persist) KTA.store.update(function (st) { st.settings.textScale = scale; });
+  }
+
+  function nudgeTextScale(direction) {
+    var range = $id('textSizeRange');
+    var live = range ? Number(range.value) / 100 : textScaleOf(currentSettings());
+    setTextScale(live + direction * TEXT_SCALE_STEP, true);
+  }
+
+  function toggleSetting(key) {
+    KTA.store.update(function (st) { st.settings[key] = !st.settings[key]; });
+  }
+
   var state = {
     view: 'fleet',
     filter: 'all',
@@ -59,7 +114,7 @@
       fleet: [t('union.fleet'), t('union.manualEdit')],
       alerts: [t('union.alerts'), t('union.published')],
       reports: [t('union.reports'), t('union.reportsNote')],
-      settings: [t('union.settings'), t('union.driversNote')]
+      settings: [t('union.settings'), t('union.settingsNote')]
     };
     $id('pageTitle').textContent = titles[view][0];
     $id('pageSub').textContent = titles[view][1];
@@ -71,7 +126,6 @@
     if (state.view === 'alerts') renderAlerts();
     if (state.view === 'reports') renderReports();
     if (state.view === 'settings') renderSettings();
-    renderPreviewList();
   }
 
   /* ---------------------------------------------------------------- fleet */
@@ -324,7 +378,26 @@
 
   /* ------------------------------------------------------------- settings */
   function renderSettings() {
+    var s = currentSettings();
+    var scale = textScaleOf(s);
+    var pct = Math.round(scale * 100);
     $id('viewSettings').innerHTML =
+      '<div class="panel" style="margin-bottom:12px"><h3>' + esc(t('more.access')) + '</h3>' +
+      '<div class="tiny muted" style="margin-bottom:10px">' + esc(t('union.accessNote')) + '</div>' +
+      '<div class="textsize-field">' +
+        '<div class="row between"><span class="textsize-lbl" id="textSizeLbl">' + esc(t('more.textSize')) + '</span>' +
+          '<span class="textsize-val" id="textSizeVal" aria-live="polite">' + pct + '%</span></div>' +
+        '<div class="textsize-row">' +
+          '<button type="button" class="sizebtn" data-textsize="-1" aria-label="' + esc(t('more.smaller')) + '"' + (scale <= TEXT_SCALE_MIN ? ' disabled' : '') + '>A&minus;</button>' +
+          '<input type="range" id="textSizeRange" min="' + Math.round(TEXT_SCALE_MIN * 100) + '" max="' + Math.round(TEXT_SCALE_MAX * 100) + '" step="' + Math.round(TEXT_SCALE_STEP * 100) + '" value="' + pct + '" aria-labelledby="textSizeLbl" aria-valuetext="' + pct + '%">' +
+          '<button type="button" class="sizebtn big" data-textsize="1" aria-label="' + esc(t('more.larger')) + '"' + (scale >= TEXT_SCALE_MAX ? ' disabled' : '') + '>A+</button>' +
+        '</div>' +
+        '<div class="textsize-preview" aria-hidden="true">' + esc(t('more.textSizePreview')) + '</div>' +
+        '<div class="tiny muted" style="margin-top:6px">' + esc(t('more.textSizeHint')) + '</div>' +
+      '</div>' +
+      '<button type="button" class="switch' + (s.lightMode ? ' on' : '') + '" role="switch" aria-checked="' + !!s.lightMode + '" data-setting="lightMode"><span>' + esc(t('more.lightMode')) + '</span><span class="track"></span></button>' +
+      '<button type="button" class="switch' + (s.contrast ? ' on' : '') + '" role="switch" aria-checked="' + !!s.contrast + '" data-setting="contrast"><span>' + esc(t('more.contrast')) + '</span><span class="track"></span></button>' +
+      '</div>' +
       '<div class="panel" style="margin-bottom:12px"><h3>' + esc(t('union.union')) + '</h3>' +
       KTA.data.UNIONS.map(function (u) {
         return '<div class="kv"><span class="k">' + esc(u.name) + '</span><span>' + u.routes.length + ' routes · ' + esc(u.operator) + '</span></div>';
@@ -336,18 +409,6 @@
     $id('resetAll').addEventListener('click', function () {
       if (window.confirm(t('more.resetConfirm'))) { KTA.store.reset(); renderView(); toast(t('more.reset')); }
     });
-  }
-
-  /* -------------------------------------------------------------- preview */
-  function renderPreviewList() {
-    var alerts = KTA.sim.alerts().slice(0, 4);
-    $id('pvList').innerHTML = alerts.length
-      ? '<div class="muted" style="margin-bottom:6px">Latest published alerts</div>' +
-      alerts.map(function (a) {
-        return '<div class="item"><b>' + esc(a.routeNumber) + '</b> ' + esc(a.message) + '</div>';
-      }).join('')
-      : '<div class="item muted">No alerts published yet. Update a vehicle status to create one.</div>';
-    $id('pvNote').textContent = 'The preview is the real commuter app. Open it in a second tab to see the live update; both read the same simulated data.';
   }
 
   /* ---------------------------------------------------------------- toast */
@@ -372,20 +433,35 @@
 
   /* ----------------------------------------------------------------- boot */
   function boot() {
+    applyVisualSettings(currentSettings());
+
     $id('sideNav').addEventListener('click', function (e) {
       var b = e.target.closest('[data-view]');
       if (!b) return;
       show(b.getAttribute('data-view'));
     });
-    $id('pvOpen').href = '../commuter/index.html';
-    $id('sideNoteBody').textContent = 'Drivers have no app. They phone the union; the operator opens the vehicle below and updates status, delay, driver and note by hand. Commuters see the change on their map within seconds.';
+
+    document.addEventListener('click', function (e) {
+      var setting = e.target.closest('[data-setting]');
+      if (setting) { toggleSetting(setting.getAttribute('data-setting')); return; }
+      var size = e.target.closest('[data-textsize]');
+      if (size) nudgeTextScale(parseInt(size.getAttribute('data-textsize'), 10));
+    });
+    document.addEventListener('input', function (e) {
+      if (e.target && e.target.id === 'textSizeRange') setTextScale(Number(e.target.value) / 100, false);
+    });
+    document.addEventListener('change', function (e) {
+      if (e.target && e.target.id === 'textSizeRange') setTextScale(Number(e.target.value) / 100, true);
+    });
+
     $id('brandTitle').textContent = t('union.title');
-    $id('pvTitle').textContent = t('union.preview');
     show('fleet');
 
-    KTA.store.onChange(function () { renderNav(); renderView(); });
-
-    setInterval(function () { renderPreviewList(); }, 5000);
+    KTA.store.onChange(function () {
+      applyVisualSettings(currentSettings());
+      renderNav();
+      renderView();
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

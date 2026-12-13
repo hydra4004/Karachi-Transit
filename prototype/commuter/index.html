@@ -149,14 +149,38 @@
             <div class="screen-pad">
               <div class="card">
                 <div class="plan-route-fields">
-                  <div class="field">
+                  <div class="field plan-field" data-plan-field="from">
                     <label for="planFrom" data-i18n="plan.origin">Starting from</label>
-                    <button type="button" class="input plan-stop" id="planFrom" data-plan-pick="from"></button>
+                    <div class="plan-picker">
+                      <button type="button" class="input plan-stop" id="planFrom" data-plan-open="from"
+                        aria-haspopup="listbox" aria-expanded="false" aria-controls="planFromList"></button>
+                      <button type="button" class="btn compact plan-mapbtn" id="planFromMap" data-plan-pick="from"></button>
+                    </div>
+                    <div class="plan-menu" id="planFromMenu">
+                      <div class="searchbar">
+                        <span class="icon" id="planFromSearchIcon" aria-hidden="true"></span>
+                        <input class="input" id="planFromSearch" type="search" autocomplete="off"
+                          role="combobox" aria-expanded="true" aria-controls="planFromList" aria-autocomplete="list">
+                      </div>
+                      <div class="plan-options" id="planFromList" role="listbox"></div>
+                    </div>
                   </div>
                   <button class="iconbtn plan-swap" id="btnSwap" aria-label="Swap starting point and destination"></button>
-                  <div class="field">
+                  <div class="field plan-field" data-plan-field="to">
                     <label for="planTo" data-i18n="plan.destination">Going to</label>
-                    <button type="button" class="input plan-stop" id="planTo" data-plan-pick="to"></button>
+                    <div class="plan-picker">
+                      <button type="button" class="input plan-stop" id="planTo" data-plan-open="to"
+                        aria-haspopup="listbox" aria-expanded="false" aria-controls="planToList"></button>
+                      <button type="button" class="btn compact plan-mapbtn" id="planToMap" data-plan-pick="to"></button>
+                    </div>
+                    <div class="plan-menu" id="planToMenu">
+                      <div class="searchbar">
+                        <span class="icon" id="planToSearchIcon" aria-hidden="true"></span>
+                        <input class="input" id="planToSearch" type="search" autocomplete="off"
+                          role="combobox" aria-expanded="true" aria-controls="planToList" aria-autocomplete="list">
+                      </div>
+                      <div class="plan-options" id="planToList" role="listbox"></div>
+                    </div>
                   </div>
                 </div>
                 <button class="btn primary" id="btnPlan" data-i18n="plan.find">Find journey</button>
