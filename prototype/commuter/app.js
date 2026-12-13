@@ -623,7 +623,7 @@
         : '<div class="empty">' + esc(t('stop.noBus')) + '</div>') +
       '<div class="section-title">' + esc(t('stop.serving')) + '</div>' +
       '<div class="chiprow">' + routes.map(function (r) {
-        return '<button class="chip" data-route="' + r.id + '"><span class="routechip" style="background:' + routeChipColor(r) + ';min-width:36px;height:22px;font-size:.6875rem">' + esc(r.number) + '</span>' + esc(routeName(r)) + '</button>';
+        return '<button class="chip" data-route="' + r.id + '"><span class="routechip" style="background:' + routeChipColor(r) + ';min-width:36px;height:22px;font-size:calc(.6875rem * var(--text-scale,1))">' + esc(r.number) + '</span>' + esc(routeName(r)) + '</button>';
       }).join('') + '</div>' +
       '<div class="stack" style="margin-top:14px">' +
       '<button class="btn primary" data-openstop="' + stopId + '">' + esc(t('stop.planFrom')) + '</button>' +
@@ -893,7 +893,7 @@
       if (reviews.length) {
         html += '<ul class="list">' + reviews.slice(0, 3).map(function (rv) {
           return '<li><div class="row" style="justify-content:space-between">' +
-            '<span style="font-size:.8125rem;font-weight:600">' + esc(rv.author) + '</span>' +
+            '<span style="font-size:calc(.8125rem * var(--text-scale,1));font-weight:600">' + esc(rv.author) + '</span>' +
             '<span class="tiny muted">' + STARS(rv.rating, 12) + '</span></div>' +
             '<div class="tiny" style="color:var(--ink-2)">' + esc(rv.text || '') + '</div>' +
             (rv.tags && rv.tags.length ? '<div class="tiny muted">' + esc(rv.tags.join(' · ')) + '</div>' : '') +
@@ -936,7 +936,7 @@
 
     html += '<div class="section-title">' + esc(t('stop.serving')) + '</div><div class="chiprow">' +
       routes.map(function (r) {
-        return '<button class="chip" data-route="' + r.id + '"><span class="routechip" style="background:' + routeChipColor(r) + ';min-width:36px;height:22px;font-size:.6875rem">' + esc(r.number) + '</span>' + esc(routeName(r)) + '</button>';
+        return '<button class="chip" data-route="' + r.id + '"><span class="routechip" style="background:' + routeChipColor(r) + ';min-width:36px;height:22px;font-size:calc(.6875rem * var(--text-scale,1))">' + esc(r.number) + '</span>' + esc(routeName(r)) + '</button>';
       }).join('') + '</div>';
 
     html += '<div class="stack" style="margin-top:16px">' +
@@ -997,9 +997,9 @@
 
     host.innerHTML = '<div class="section-title">' + esc(stopName(p.from) + ' → ' + stopName(p.to)) + '</div>' +
       '<div class="card" style="margin-bottom:12px"><div class="row between">' +
-      '<div><div class="tiny muted">' + esc(t('plan.total')) + '</div><div style="font-size:1.25rem;font-weight:700">' + esc(p.totalMin + ' ' + t('common.min')) + '</div></div>' +
-      '<div class="center"><div class="tiny muted">' + esc(t('plan.fare')) + '</div><div style="font-size:1.25rem;font-weight:700">' + esc(p.cost + ' PKR') + '</div></div>' +
-      '<div class="center"><div class="tiny muted">' + esc(t('plan.step', { n: p.steps.length })) + '</div><div style="font-size:1.25rem;font-weight:700">' + p.steps.length + '</div></div>' +
+      '<div><div class="tiny muted">' + esc(t('plan.total')) + '</div><div style="font-size:calc(1.25rem * var(--text-scale,1));font-weight:700">' + esc(p.totalMin + ' ' + t('common.min')) + '</div></div>' +
+      '<div class="center"><div class="tiny muted">' + esc(t('plan.fare')) + '</div><div style="font-size:calc(1.25rem * var(--text-scale,1));font-weight:700">' + esc(p.cost + ' PKR') + '</div></div>' +
+      '<div class="center"><div class="tiny muted">' + esc(t('plan.step', { n: p.steps.length })) + '</div><div style="font-size:calc(1.25rem * var(--text-scale,1));font-weight:700">' + p.steps.length + '</div></div>' +
       '</div></div>' + steps +
       '<button class="btn primary" id="btnStartJourney" style="margin-top:12px">' + ICON('plan', 18) + esc(t('plan.start')) + '</button>';
     var b = $id('btnStartJourney');
@@ -1060,7 +1060,7 @@
     return reps.slice(0, 4).map(function (r) {
       var kind = r.type === 'sos' ? 'SOS' : 'Complaint';
       return '<div class="card" style="padding:10px"><div class="row between">' +
-        '<span style="font-weight:600;font-size:.84375rem">' + esc(r.type === 'sos' ? kind : (r.subject || t('safety.robbery'))) + '</span>' +
+        '<span style="font-weight:600;font-size:calc(.84375rem * var(--text-scale,1))">' + esc(r.type === 'sos' ? kind : (r.subject || t('safety.robbery'))) + '</span>' +
         '<span class="badge ' + (r.type === 'sos' ? 'oos' : 'info') + '">' + esc(t('safety.sent')) + '</span></div>' +
         (r.type === 'robbery' ? '<div class="tiny" style="margin-top:4px">' + esc(r.description || '') +
           (r.evidence ? '<div class="tiny muted">' + esc(t('safety.evidence')) + ': ' + esc(r.evidence) + '</div>' : '') + '</div>' : '') +
@@ -1138,6 +1138,63 @@
   }
 
   /* ============================================================= MORE ====== */
+  /* Text size is a continuous scale (80%–140%) instead of an on/off switch.
+     Dragging the slider repaints the CSS variable immediately; releasing it
+     commits the value to the shared store. */
+  var TEXT_SCALE_MIN = 0.8;
+  var TEXT_SCALE_MAX = 1.4;
+  var TEXT_SCALE_STEP = 0.1;
+
+  function textScaleOf(settings) {
+    var v = Number(settings && settings.textScale);
+    if (!isFinite(v) || v <= 0) v = 1;
+    return Math.min(TEXT_SCALE_MAX, Math.max(TEXT_SCALE_MIN, Math.round(v * 100) / 100));
+  }
+
+  function applyTextScale(scale) {
+    /* the type tokens live on :root, so the scale has to be set there too */
+    document.documentElement.style.setProperty('--text-scale', String(scale));
+  }
+
+  function paintTextSize(scale) {
+    var pct = Math.round(scale * 100);
+    var val = $id('textSizeVal');
+    if (val) val.textContent = pct + '%';
+    var range = $id('textSizeRange');
+    if (range) {
+      range.value = String(pct);
+      range.setAttribute('aria-valuetext', pct + '%');
+    }
+    var minus = document.querySelector('[data-textsize="-1"]');
+    if (minus) minus.disabled = scale <= TEXT_SCALE_MIN;
+    var plus = document.querySelector('[data-textsize="1"]');
+    if (plus) plus.disabled = scale >= TEXT_SCALE_MAX;
+  }
+
+  function previewTextScale(scale) {
+    previewScale = scale = textScaleOf({ textScale: scale });
+    applyTextScale(scale);
+    paintTextSize(scale);
+  }
+
+  var previewScale = null;
+
+  function commitTextScale(scale) {
+    scale = textScaleOf({ textScale: scale });
+    previewScale = null;
+    applyTextScale(scale);
+    KTA.store.update(function (st) { st.settings.textScale = scale; });
+    renderMore();
+    paintTextSize(scale);
+  }
+
+  function nudgeTextScale(direction) {
+    var range = $id('textSizeRange');
+    var live = previewScale != null ? previewScale
+      : (range ? Number(range.value) / 100 : textScaleOf(KTA.store.read().settings));
+    commitTextScale(live + direction * TEXT_SCALE_STEP);
+  }
+
   function renderMore() {
     var s = KTA.store.read().settings;
     var html = '';
@@ -1148,9 +1205,21 @@
       '<button type="button" class="chip' + (s.lang === 'ur' ? ' on' : '') + '" data-lang="ur" aria-pressed="' + (s.lang === 'ur') + '">' + esc(t('more.urdu')) + '</button>' +
       '</div><div class="tiny muted" style="margin-top:8px">' + esc(t('app.name')) + '</div></div>';
 
+    var scale = textScaleOf(s);
+    var pct = Math.round(scale * 100);
     html += '<div class="card"><div class="section-title" style="margin-top:0">' + esc(t('more.access')) + '</div>' +
+      '<div class="textsize-field">' +
+        '<div class="row between"><span class="textsize-lbl" id="textSizeLbl">' + esc(t('more.textSize')) + '</span>' +
+          '<span class="textsize-val" id="textSizeVal" aria-live="polite">' + pct + '%</span></div>' +
+        '<div class="textsize-row">' +
+          '<button type="button" class="sizebtn" data-textsize="-1" aria-label="' + esc(t('more.smaller')) + '"' + (scale <= TEXT_SCALE_MIN ? ' disabled' : '') + '>A&minus;</button>' +
+          '<input type="range" id="textSizeRange" min="' + Math.round(TEXT_SCALE_MIN * 100) + '" max="' + Math.round(TEXT_SCALE_MAX * 100) + '" step="' + Math.round(TEXT_SCALE_STEP * 100) + '" value="' + pct + '" aria-labelledby="textSizeLbl" aria-valuetext="' + pct + '%">' +
+          '<button type="button" class="sizebtn big" data-textsize="1" aria-label="' + esc(t('more.larger')) + '"' + (scale >= TEXT_SCALE_MAX ? ' disabled' : '') + '>A+</button>' +
+        '</div>' +
+        '<div class="textsize-preview" aria-hidden="true">' + esc(t('more.textSizePreview')) + '</div>' +
+        '<div class="tiny muted" style="margin-top:6px">' + esc(t('more.textSizeHint')) + '</div>' +
+      '</div>' +
       '<button type="button" class="switch' + (s.lightMode ? ' on' : '') + '" role="switch" aria-checked="' + !!s.lightMode + '" data-setting="lightMode"><span>' + esc(t('more.lightMode')) + '</span><span class="track"></span></button>' +
-      '<button type="button" class="switch' + (s.largeText ? ' on' : '') + '" role="switch" aria-checked="' + !!s.largeText + '" data-setting="largeText"><span>' + esc(t('more.largeText')) + '</span><span class="track"></span></button>' +
       '<button type="button" class="switch' + (s.contrast ? ' on' : '') + '" role="switch" aria-checked="' + !!s.contrast + '" data-setting="contrast"><span>' + esc(t('more.contrast')) + '</span><span class="track"></span></button>' +
       '</div>';
 
@@ -1340,6 +1409,9 @@
       el = e.target.closest('[data-setting]');
       if (el) { toggleSetting(el.getAttribute('data-setting'), el); return; }
 
+      el = e.target.closest('[data-textsize]');
+      if (el) { nudgeTextScale(parseInt(el.getAttribute('data-textsize'), 10)); return; }
+
       el = e.target.closest('[data-clock]');
       if (el) {
         KTA.store.update(function (st) { st.settings.clockFactor = parseInt(el.getAttribute('data-clock'), 10); });
@@ -1371,6 +1443,14 @@
       if (e.target.closest('[data-evaljson]')) { KTA.evalTool.download('json'); return; }
       if (e.target.closest('[data-evalcsv]')) { KTA.evalTool.download('csv'); return; }
       if (e.target.closest('[data-evalstop]')) { KTA.evalTool.disable(); renderEvalPanel(); toast('Evaluation mode off'); return; }
+    });
+
+    /* text size slider: live preview while dragging, persist on release */
+    document.addEventListener('input', function (e) {
+      if (e.target && e.target.id === 'textSizeRange') previewTextScale(Number(e.target.value) / 100);
+    });
+    document.addEventListener('change', function (e) {
+      if (e.target && e.target.id === 'textSizeRange') commitTextScale(Number(e.target.value) / 100);
     });
 
     /* specific buttons */
@@ -1464,7 +1544,7 @@
   }
 
   function applyVisualSettings(settings) {
-    document.body.classList.toggle('large-text', !!settings.largeText);
+    applyTextScale(textScaleOf(settings));
     document.body.classList.toggle('contrast', !!settings.contrast);
     document.body.classList.toggle('light-mode', !!settings.lightMode);
   }

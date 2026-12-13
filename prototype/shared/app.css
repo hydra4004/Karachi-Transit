@@ -59,16 +59,20 @@
   --space-4: 1rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
-  --text-2xs: .625rem;
-  --text-xs: .75rem;
-  --text-sm: .8125rem;
-  --text-base: .875rem;
-  --text-md: .9375rem;
-  --text-lg: 1rem;
-  --text-xl: 1.0625rem;
-  --text-2xl: 1.375rem;
-  --text-3xl: 1.75rem;
-  --text-display: 2.875rem;
+  /* every type size is multiplied by --text-scale, which the commuter app sets
+     from the More screen (0.8 – 1.4). Everything that uses a token therefore
+     resizes live, with no re-render. */
+  --text-scale: 1;
+  --text-2xs: calc(.625rem * var(--text-scale));
+  --text-xs: calc(.75rem * var(--text-scale));
+  --text-sm: calc(.8125rem * var(--text-scale));
+  --text-base: calc(.875rem * var(--text-scale));
+  --text-md: calc(.9375rem * var(--text-scale));
+  --text-lg: calc(1rem * var(--text-scale));
+  --text-xl: calc(1.0625rem * var(--text-scale));
+  --text-2xl: calc(1.375rem * var(--text-scale));
+  --text-3xl: calc(1.75rem * var(--text-scale));
+  --text-display: calc(2.875rem * var(--text-scale));
   --shadow: 0 1px 3px rgba(0, 0, 0, .28);
   --shadow-lg: 0 10px 28px rgba(0, 0, 0, .42);
   --focus: #005fcc;
@@ -153,19 +157,50 @@ body.rtl {
   line-height: 1.9;
 }
 
-body.large-text {
-  --text-2xs: .75rem;
-  --text-xs: .8125rem;
-  --text-sm: .875rem;
-  --text-base: .9375rem;
-  --text-md: 1rem;
-  --text-lg: 1.0625rem;
-  --text-xl: 1.1875rem;
-  --text-2xl: 1.5rem;
-  --text-3xl: 1.75rem;
-  --text-display: 3rem;
-}
+/* High contrast is a layer on top of the two themes, so it has to match the
+   theme underneath: on dark mode it is a black-on-white night palette, and
+   with .light-mode it is the white-on-black sunlight palette. */
 body.contrast {
+  color-scheme: dark;
+  --bg: #000000;
+  --surface: #000000;
+  --surface-2: #0d0d0d;
+  --ink: #ffffff;
+  --ink-2: #ffffff;
+  --ink-3: #e6e6e6;
+  --line: #ffffff;
+  --line-strong: #ffffff;
+  --brand: #7cf5b1;
+  --brand-ink: #c4ffdc;
+  --brand-soft: #00331d;
+  --danger: #ff958b;
+  --danger-soft: #330000;
+  --warn: #ffd75e;
+  --warn-soft: #332600;
+  --ok: #7cff9e;
+  --ok-soft: #002b12;
+  --info: #a8c8ff;
+  --info-soft: #001c3d;
+  --danger-border: #ff958b;
+  --warn-border: #ffd75e;
+  --ok-border: #7cff9e;
+  --info-border: #a8c8ff;
+  --map-background: #000000;
+  --map-water: #001c26;
+  --map-label: #ffffff;
+  --map-area-label: #e2e2e2;
+  --map-sea-label: #bfefff;
+  --map-stop-outline: #ffffff;
+  --map-park: #00281a;
+  --map-park-edge: #7cffb1;
+  --map-shore: #7fe8ff;
+  --map-road-edge: rgba(255, 255, 255, .42);
+  --map-road: rgba(255, 255, 255, .3);
+  --map-grid: rgba(255, 255, 255, .16);
+  --shadow: none;
+  --focus: #ffd75e;
+}
+body.contrast.light-mode {
   color-scheme: light;
   --bg: #ffffff;
   --surface: #ffffff;
@@ -203,10 +238,18 @@ body.contrast {
   --map-road: rgba(47, 66, 75, .08);
   --map-grid: rgba(47, 66, 75, .04);
   --shadow: none;
+  --focus: #0047ab;
 }
 body.contrast .card,
 body.contrast .btn,
-body.contrast .sheet { border-width: 2px; }
+body.contrast .sheet,
+body.contrast .sizebtn { border-width: 2px; }
+/* Bright accents need black text in the night palette, dark accents need white. */
+body.contrast:not(.light-mode) .btn.primary,
+body.contrast:not(.light-mode) .btn.danger { color: #000000; }
+body.contrast:not(.light-mode) .switch .track::after { background: #000000; }
+body.contrast .tag.on,
+body.contrast .chiprow .chip.on { border-width: 2px; }
 
 body.light-mode:not(.contrast) {
   color-scheme: light;
@@ -618,12 +661,12 @@ body.rtl .switch.on .track::after { transform: translateX(-20px); }
 .map-road { fill: none; stroke: var(--map-road); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
 .map-grid { fill: none; stroke: var(--map-grid); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .stop-dot { stroke: var(--map-stop-outline); stroke-width: 2.5; cursor: pointer; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .35)); }
-.stop-label { font-size: .6875rem; fill: var(--map-label); pointer-events: none; font-weight: 600; paint-order: stroke; stroke: var(--map-background); stroke-width: 3px; stroke-linejoin: round; }
-.area-label { font-size: .75rem; fill: var(--map-area-label); font-weight: 700; letter-spacing: .06em; paint-order: stroke; stroke: var(--map-background); stroke-width: 4px; stroke-linejoin: round; }
-.map-sea-label { font-size: .6875rem; fill: var(--map-sea-label); }
+.stop-label { font-size: calc(.6875rem * var(--text-scale)); fill: var(--map-label); pointer-events: none; font-weight: 600; paint-order: stroke; stroke: var(--map-background); stroke-width: 3px; stroke-linejoin: round; }
+.area-label { font-size: calc(.75rem * var(--text-scale)); fill: var(--map-area-label); font-weight: 700; letter-spacing: .06em; paint-order: stroke; stroke: var(--map-background); stroke-width: 4px; stroke-linejoin: round; }
+.map-sea-label { font-size: calc(.6875rem * var(--text-scale)); fill: var(--map-sea-label); }
 .veh { cursor: pointer; }
 .veh:focus-visible { filter: drop-shadow(0 0 3px var(--focus)); }
-.veh-label { font-size: .625rem; font-weight: 700; fill: var(--map-label); pointer-events: none; paint-order: stroke; stroke: var(--map-background); stroke-width: 3px; stroke-linejoin: round; }
+.veh-label { font-size: calc(.625rem * var(--text-scale)); font-weight: 700; fill: var(--map-label); pointer-events: none; paint-order: stroke; stroke: var(--map-background); stroke-width: 3px; stroke-linejoin: round; }
 .veh circle,
 .veh rect { stroke: var(--map-stop-outline); }
 .map-controls { position: absolute; inset-inline-end: 12px; top: 12px; display: flex; flex-direction: column; gap: 8px; z-index: 5; padding: 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); }
@@ -850,12 +893,25 @@ body.contrast :is(
   box-shadow: none;
 }
 
+/* the home quick-action cards are also targeted by a higher-specificity glass
+   rule, so replace their tint explicitly in high contrast */
+body.contrast .screen[data-screen="home"] .quick {
+  background-color: var(--surface);
+  border-color: var(--line);
+}
+
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   .phone-screen { background-image: none; }
   :is(
     .statusbar, .appbar, .tabbar, .quick, .sheet, .sidebar, .iconbtn,
     .map-controls, .map-legend
   ) {
+    background-color: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+  .screen[data-screen="home"] .quick {
     background-color: var(--surface);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;

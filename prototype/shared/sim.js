@@ -84,7 +84,7 @@
       alerts: [],       /* published commuter-facing alerts                   */
       reports: [],      /* SOS + robbery reports                             */
       reviews: [],      /* user submitted reviews                            */
-      settings: { lang: 'en', clockFactor: 4, largeText: false, contrast: false, lightMode: false, offline: false, offlineSince: null },
+      settings: { lang: 'en', clockFactor: 4, textScale: 1, contrast: false, lightMode: false, offline: false, offlineSince: null },
       session: { startedAt: null }
     };
   }
@@ -114,8 +114,15 @@
         Object.keys(base).forEach(function (k) {
           if (parsed[k] === undefined) parsed[k] = base[k];
         });
-        parsed.settings = Object.assign(base.settings, parsed.settings || {});
+        var storedSettings = parsed.settings || {};
+        parsed.settings = Object.assign(base.settings, storedSettings);
         var migrated = false;
+        /* the old "larger text" switch is now an 80–140% slider */
+        if (storedSettings.textScale === undefined && storedSettings.largeText) {
+          parsed.settings.textScale = 1.15;
+          migrated = true;
+        }
+        delete parsed.settings.largeText;
         Object.keys(parsed.vehicles || {}).forEach(function (vid) {
           var ops = parsed.vehicles[vid];
           var vehicle = vehicleById(vid);

@@ -84,8 +84,13 @@ function overlaps(a, b) {
   doc.body.classList.add('contrast');
   var warningIconStyle = app.contentWindow.getComputedStyle(q('#qiRobbery'));
   ok(warningIconStyle.color !== warningIconStyle.backgroundColor,
-    'high-contrast mode keeps quick-action icons distinguishable from their backgrounds');
+    'dark high contrast keeps quick-action icons distinguishable from their backgrounds');
+  doc.body.classList.add('light-mode');
+  warningIconStyle = app.contentWindow.getComputedStyle(q('#qiRobbery'));
+  ok(warningIconStyle.color !== warningIconStyle.backgroundColor,
+    'light high contrast keeps quick-action icons distinguishable from their backgrounds');
   doc.body.classList.remove('contrast');
+  doc.body.classList.remove('light-mode');
 
   /* --- T1: find a route --- */
   var routesTab = qa('#tabbar button').filter(function (b) { return b.getAttribute('data-tab') === 'routes'; })[0];
@@ -142,14 +147,21 @@ function overlaps(a, b) {
     app.contentWindow.getComputedStyle(q('#mapSvg .map-background')).fill === 'rgb(10, 23, 22)',
     'normal mode uses a dark palette for the map and native controls');
   doc.body.classList.add('contrast');
-  ok(app.contentWindow.getComputedStyle(doc.body).colorScheme === 'light' &&
-    app.contentWindow.getComputedStyle(q('#mapSvg .map-background')).fill === 'rgb(233, 241, 247)',
-    'high-contrast mode switches the full map to its light palette');
+  ok(app.contentWindow.getComputedStyle(doc.body).colorScheme === 'dark' &&
+    app.contentWindow.getComputedStyle(q('#mapSvg .map-background')).fill === 'rgb(0, 0, 0)',
+    'high contrast in dark mode gives the map a black night palette');
   var activeRouteChip = q('#mapChips .mc-route.on');
   ok(app.contentWindow.getComputedStyle(activeRouteChip).color === 'rgb(255, 255, 255)' &&
     app.contentWindow.getComputedStyle(activeRouteChip).backgroundColor !== 'rgb(255, 255, 255)' &&
-    app.contentWindow.getComputedStyle(q('#mapChips .mc-lbl')).color === 'rgb(0, 0, 0)',
+    app.contentWindow.getComputedStyle(q('#mapChips .mc-lbl')).color === 'rgb(255, 255, 255)',
+    'map filter text stays readable in dark high-contrast mode');
+  doc.body.classList.add('light-mode');
+  ok(app.contentWindow.getComputedStyle(doc.body).colorScheme === 'light' &&
+    app.contentWindow.getComputedStyle(q('#mapSvg .map-background')).fill === 'rgb(233, 241, 247)',
+    'high contrast in light mode switches the full map to its sunlight palette');
+  ok(app.contentWindow.getComputedStyle(q('#mapChips .mc-lbl')).color === 'rgb(0, 0, 0)',
     'map filter text stays readable in light high-contrast mode');
+  doc.body.classList.remove('light-mode');
   doc.body.classList.remove('contrast');
   ok(app.contentWindow.getComputedStyle(q('#mapChips .mc-lbl')).color === 'rgb(208, 217, 211)' &&
     app.contentWindow.getComputedStyle(activeRouteChip).color === 'rgb(255, 255, 255)',
@@ -352,13 +364,56 @@ function overlaps(a, b) {
   click(lightMode);
   await sleep(150);
 
+  /* --- text size: continuous, not an on/off switch --- */
+  var sizeRange = q('#textSizeRange');
+  ok(!!sizeRange && sizeRange.type === 'range' && sizeRange.min === '80' && sizeRange.max === '140',
+    'text size is a continuous 80–140% slider instead of an on/off switch');
+  var baseFont = parseFloat(app.contentWindow.getComputedStyle(q('#moreBody .tiny')).fontSize);
+  sizeRange.value = '130';
+  sizeRange.dispatchEvent(new app.contentWindow.Event('input', { bubbles: true }));
+  await sleep(120);
+  var biggerFont = parseFloat(app.contentWindow.getComputedStyle(q('#moreBody .tiny')).fontSize);
+  ok(biggerFont > baseFont * 1.15,
+    'dragging the text-size slider enlarges labels immediately (' + baseFont + 'px → ' + biggerFont + 'px)');
+  ok(q('#textSizeVal').textContent === '130%' && sizeRange.getAttribute('aria-valuetext') === '130%',
+    'the text-size percentage updates live while dragging');
+  sizeRange.dispatchEvent(new app.contentWindow.Event('change', { bubbles: true }));
+  await sleep(250);
+  ok(app.contentWindow.KTA.store.read().settings.textScale === 1.3,
+    'the chosen text size is saved to the shared store');
+  ok(q('#textSizeRange').value === '130' && q('#textSizeVal').textContent === '130%',
+    'the saved text size survives re-rendering the More screen');
+  click(qa('#moreBody [data-textsize]').filter(function (b) { return b.getAttribute('data-textsize') === '1'; })[0]);
+  await sleep(250);
+  ok(app.contentWindow.KTA.store.read().settings.textScale === 1.4 && q('#textSizeVal').textContent === '140%',
+    'the A+ button steps the text size up to the maximum');
+  sizeRange = q('#textSizeRange');
+  sizeRange.value = '100';
+  sizeRange.dispatchEvent(new app.contentWindow.Event('input', { bubbles: true }));
+  sizeRange.dispatchEvent(new app.contentWindow.Event('change', { bubbles: true }));
+  await sleep(250);
+  ok(app.contentWindow.KTA.store.read().settings.textScale === 1 &&
+    q('#textSizeVal').textContent === '100%', 'text size returns to 100%');
+
   /* --- accessibility --- */
   var contrast = qa('#moreBody [data-setting]').filter(function (b) { return b.getAttribute('data-setting') === 'contrast'; })[0];
   click(contrast);
   await sleep(250);
-  ok(doc.body.classList.contains('contrast'), 'high-contrast mode can be switched on (IR4)');
+  ok(doc.body.classList.contains('contrast') &&
+    app.contentWindow.getComputedStyle(doc.body).colorScheme === 'dark',
+    'high contrast can be switched on in dark mode (IR4)');
+  var lightToggle = qa('#moreBody [data-setting]').filter(function (b) { return b.getAttribute('data-setting') === 'lightMode'; })[0];
+  click(lightToggle);
+  await sleep(250);
+  ok(doc.body.classList.contains('contrast') &&
+    app.contentWindow.getComputedStyle(doc.body).colorScheme === 'light',
+    'high contrast follows light mode instead of replacing it');
+  click(qa('#moreBody [data-setting]').filter(function (b) { return b.getAttribute('data-setting') === 'lightMode'; })[0]);
+  await sleep(200);
+  contrast = qa('#moreBody [data-setting]').filter(function (b) { return b.getAttribute('data-setting') === 'contrast'; })[0];
   click(contrast);
-  await sleep(150);
+  await sleep(200);
+  ok(!doc.body.classList.contains('contrast'), 'high contrast can be switched off again');
 
   /* --- offline: last known position with its age (IR5) --- */
   var moreTab2 = qa('#tabbar button').filter(function (b) { return b.getAttribute('data-tab') === 'more'; })[0];
